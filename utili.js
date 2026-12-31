@@ -16,6 +16,11 @@ export const par = (n) => "(" + rel(n) + ")";
 // Un numero relativo diverso da zero, tra -max e +max
 export const relativo = (max, min = 1) => caso(min, max) * (Math.random() < 0.5 ? -1 : 1);
 
+// 83400 -> "1:23,4"  ·  senza decimi: "1:23"
+export function durata(ms, decimi = true) {
+  const d = Math.floor(ms / 100), m = Math.floor(d / 600), sec = String(Math.floor(d / 10) % 60).padStart(2, "0");
+  return `${m}:${sec}` + (decimi ? "," + (d % 10) : "");
+}
 const ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ESC[c]);
 // Nei testi, {3/4} diventa una frazione scritta in verticale.

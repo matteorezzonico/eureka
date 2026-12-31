@@ -151,6 +151,22 @@ assert.deepEqual(U.profili.nicco.acquisti, { "avatar:polo": 3 });
 }
 assert.deepEqual(P.unisci(U, B), U, "unire due volte non raddoppia");
 
+{ // record di tempo e monete doppie
+  const R = (esiti, o) => { let e; for (const x of esiti) e = P.registra("neri", "tempo", "t", x === "1", o); return e; };
+  const dieci = "1".repeat(10), e1 = R(dieci, { tempo: 60000 });
+  assert.deepEqual([e1.fine, e1.presi, e1.doppio, e1.record.vecchio], ["superato", 1, 0, null], "primo record: niente 2x");
+  const e2 = R("0" + "1".repeat(9), { tempo: 1000 }); assert.equal(e2.record, null, "con un errore niente record"); assert.equal(e2.presi, 1);
+  assert.equal(P.saldo("neri"), 2);
+  P.cambiaAttivo("neri", "tempo");
+  const e3 = R(dieci, { tempo: 50000 }); assert.deepEqual([e3.presi, e3.doppio, e3.record.vecchio], [1, 1, 60000], "bonus di serie raddoppiato"); assert.equal(P.saldo("neri"), 4);
+  assert.equal(R(dieci, { tempo: 55000 }).record, null); const e4 = R(dieci, { tempo: 40000 }); assert.deepEqual([e4.presi, e4.doppio, e4.record.vecchio], [0, 0, 50000], "monete finite: solo record");
+  assert.equal(P.recordDi("neri", "tempo", 10).ms, 40000); assert.equal(P.recordDi("neri", "tempo", 20), null);
+  assert.equal(R(dieci, { tempo: null }).record, null);
+  const X = JSON.parse(mem["eureka-v1"]), Y = structuredClone(X); Y.profili.neri.record.tempo.ms = 30000;
+  assert.equal(P.unisci(X, Y).profili.neri.record.tempo.ms, 30000); assert.equal(P.saldoDi(P.unisci(X, Y).profili.neri), 4, "unire non raddoppia i bonus");
+  const { durata } = await import("./utili.js"); assert.equal(durata(83456), "1:23,4"); assert.equal(durata(5000, false), "0:05");
+  const s = JSON.parse(mem["eureka-v1"]); delete s.profili.neri; mem["eureka-v1"] = JSON.stringify(s);
+}
 { // regali
   const polo = AVATAR.find((x) => x.id === "polo"), eulero = AVATAR.find((x) => x.id === "eulero");
   assert.equal(P.regala("neri", "nicco", polo), false, "senza monete non si regala");

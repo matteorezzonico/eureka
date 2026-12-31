@@ -1,9 +1,9 @@
 import { PROFILI, argomentiDi } from "./catalogo.js";
 import { personaggio, AVATAR, COLORI, RARITA } from "./personaggi.js";
 import { REGOLE, LIVELLI, oggi, valido, livello, profilo, registra, cambiaAttivo, tipoDaAllenare, bisogno,
-  saldo, statoDi, blocco, giuste, compraAvatar, compraGiorni, possiede, cambiaAspetto, premioPossibile,
+  saldo, statoDi, blocco, giuste, compraAvatar, compraGiorni, possiede, cambiaAspetto, premioPossibile, recordDi,
   donatore, regala, regaliNuovi, segnaVisto } from "./progressi.js";
-import { esc, testo, mescola, MENO } from "./utili.js";
+import { esc, testo, mescola, durata, MENO } from "./utili.js";
 
 const app = document.getElementById("app");
 const $ = (s) => app.querySelector(s);
@@ -45,6 +45,7 @@ function mostraSaldo(p, salta) {
   el.innerHTML = MONETA + `<b>${n}</b>`;
   if (salta) { el.classList.remove("salta"); void el.offsetWidth; el.classList.add("salta"); }
 }
+const OROLOGIO = `<svg class="orologio" viewBox="0 0 24 24" role="img" aria-label="Record"><path d="M9 1h6M12 1v4M19 6l2-2" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><circle cx="12" cy="14" r="8.5" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M12 9.5V14l3 2" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`;
 const INFO = `<button class="tondo" type="button" id="info" aria-label="Come funzionano le serie">i</button>`;
 
 function testata(titolo, indietro, extra = "") {
@@ -61,8 +62,8 @@ function serie(st) {
 function scheda(p, a, conPulsante) {
   const attivi = profilo(p.id).attivi.lista, attivo = attivi.includes(a.id), st = stato(p, a);
   const pieno = !attivo && attivi.length >= REGOLE.maxAttivi;
-  const prese = LIVELLI.filter((l) => st.migliore >= l.giorni), inc = incentivo(p, [a.id]);
-  return `<article class="scheda arg" data-materia="${a.materia.id}"><div class="arg-su"><div class="icona">${a.icona}</div><div><h3>${esc(a.nome)}</h3><p class="piccolo tenue">${esc(a.nota)}</p><p class="piccolo tenue">${quanti(a)} esercizi</p></div></div>
+  const prese = LIVELLI.filter((l) => st.migliore >= l.giorni), inc = incentivo(p, [a.id]), rec = recordDi(p.id, a.id, quanti(a));
+  return `<article class="scheda arg" data-materia="${a.materia.id}"><div class="arg-su"><div class="icona">${a.icona}</div><div><h3>${esc(a.nome)}</h3><p class="piccolo tenue">${esc(a.nota)}</p><p class="piccolo tenue">${quanti(a)} esercizi${rec ? ` · <span class="rec">${OROLOGIO} ${durata(rec.ms)}</span>` : ""}</p></div></div>
     ${attivo && st.offerta ? `<button class="btn salva" type="button" data-salva="${a.id}">Salva la serie da ${giorni(st.offerta.serie)} ${MONETA}${st.offerta.costo}</button>` : ""}
     ${attivo ? serie(st) : prese.length ? `<div class="fila libero" role="img" aria-label="Medaglie conquistate">${prese.map((l) => `<span style="width:32px">${ICONE[l.id]}</span>`).join("")}</div>` : ""}
     <div class="fila"><a class="btn primario" href="#/${p.id}/${a.materia.id}/${a.id}" aria-label="Gioca: ${esc(a.nome)}${inc.voce}">Gioca ${inc.html}</a>
@@ -88,6 +89,7 @@ function apriRegole() {
     <li><span>+1</span><span>ogni blocco superato, fino a ${REGOLE.paghe} al giorno per argomento</span></li>
     <li><span>+1</span><span>ogni giorno di serie. Diventano ${LIVELLI.map((l) => l.alGiorno).join(", ").replace(/, (\d)$/, " e $1")} con verde, oro e coppa</span></li>
     <li><span>${ICONE.coppa}</span><span>la prima volta: verde +${LIVELLI[0].premio}, oro +${LIVELLI[1].premio}, coppa +${LIVELLI[2].premio}</span></li>
+    <li><span>2×</span><span>se batti il tuo record di tempo con tutte le risposte giuste</span></li>
     <li><span>−${REGOLE.recupero.costo}</span><span>per salvare una serie, per ogni giorno saltato. Hai ${REGOLE.recupero.entro} giorni di tempo</span></li></ul>
     <button class="btn primario" type="button" data-chiudi="no">Ho capito</button>`);
 }
@@ -104,7 +106,7 @@ async function salvaSerie(p, idA) {
   if (n < o.costo) return conferma("Monete insufficienti", `<p>Per salvare la serie servono ${monete(o.costo)}: te ne mancano ${o.costo - n}.</p>`);
   if (await conferma("Salvi la serie?", `<p>${esc(a.nome)} torna a ${giorni(o.serie)}. ${o.date.length === 1 ? "Ricompri 1 giorno saltato" : `Ricompri ${o.date.length} giorni saltati`} e ti restano ${monete(n - o.costo)}.</p>`, `Salva ${MONETA}${o.costo}`)) { compraGiorni(p.id, idA); vai(); mostraSaldo(p, true); }
 }
-const PACCO = `<svg class="pacco" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h18v11H3z" fill="#FF6F91"/><path d="M2 7h20v5H2z" fill="#FF8FAA"/><path d="M10 7h4v15h-4z" fill="#FFD84D"/><path d="M12 7C6 7 5 1 8.5 1.500 11 2 12 7 12 7zM12 7c6 0 7-6 3.5-5.5C13 2 12 7 12 7z" fill="none" stroke="#FFD84D" stroke-width="2" stroke-linejoin="round"/></svg>`;
+const PACCO = `<svg class="pacco" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h18v11H3z" fill="#FF6F91"/><path d="M2 7h20v5H2z" fill="#FF8FAA"/><path d="M10 7h4v15h-4z" fill="#FFD84D"/><path d="M12 7C6 7 5 1 8.5 1.5 11 2 12 7 12 7zM12 7c6 0 7-6 3.5-5.5C13 2 12 7 12 7z" fill="none" stroke="#FFD84D" stroke-width="2" stroke-linejoin="round"/></svg>`;
 const parla = (p, a) => `<div class="fumetto sopra"><p>${esc(a.dice)}</p></div><div class="cubo ${a.rarita}" ${tinta(aspetto(p).colore)}>${personaggio(a.id, "felice")}${targa(a)}</div>`;
 // I pulsanti "Regala a…", solo se l'altro non ha già il personaggio e le monete bastano
 const doni = (p, a) => Object.fromEntries(PROFILI.filter((x) => x.id !== p.id && !possiede(x.id, a) && saldo(p.id) >= a.prezzo)
@@ -114,15 +116,17 @@ async function faiRegalo(p, idAltro, a) {
   const figura = `<div class="cubo ${a.rarita}" ${tinta(aspetto(altro).colore)}>${personaggio(a.id, "felice")}${targa(a)}</div>`;
   if (!await conferma(`Regali ${a.nome} a ${altro.nome}?`, `${figura}<p>Spendi ${monete(a.prezzo)} e te ne restano ${n - a.prezzo}. Il regalo non si può riprendere.</p>`, `Regala ${PACCO}`)) return;
   if (!regala(p.id, altro.id, a)) return;
-  vistaLook(p); mostraSaldo(p, true); coriandoli();
+  vistaLook(p); mostraSaldo(p, true);
   conferma("Regalo pronto!", `${figura}<p>${esc(altro.nome)} lo troverà appena entra nel suo profilo.</p>`);
+  coriandoli();
 }
 async function apriRegali(p) {
   for (const { avatar: a, da } of regaliNuovi(p.id)) {
     segnaVisto(p.id, a);
     const chi = PROFILI.find((x) => x.id === da);
+    const risposta = conferma(`${chi ? chi.nome : "Qualcuno"} ti ha fatto un regalo!`, `${parla(p, a)}<p><b>${esc(a.nome)}</b> adesso è tuo.</p>`, "Usalo subito", { no: "Grazie!" });
     coriandoli();
-    if (await conferma(`${chi ? chi.nome : "Qualcuno"} ti ha fatto un regalo!`, `${parla(p, a)}<p><b>${esc(a.nome)}</b> adesso è tuo.</p>`, "Usalo subito", { no: "Grazie!" })) {
+    if (await risposta) {
       cambiaAspetto(p.id, { avatar: a.id });
       vai();
     }
@@ -196,7 +200,7 @@ function vistaLook(p, umore = "calmo") {
 
 // ---------- esercizio ----------
 function vistaEsercizio(p, argomenti, misto, indietro) {
-  sess = { p, argomenti, misto, coda: [], giri: {}, es: null };
+  sess = { p, argomenti, misto, coda: [], giri: {}, es: null, indietro: indietro[0], tempo: misto ? null : riprendiTempo(p, argomenti[0]), finale: null, incasso: 0 };
   app.innerHTML = testata(misto ? "Allenamento misto" : argomenti[0].nome, indietro) +
     `<section class="scheda obiettivo pila" id="obiettivo"></section><div id="premio" aria-live="polite"></div>
      <main class="lavoro"><section class="scheda foglio-es">
@@ -206,6 +210,40 @@ function vistaEsercizio(p, argomenti, misto, indietro) {
      </section><section class="scheda" id="tasti"></section></main>`;
   prossimo();
 }
+
+// ---------- cronometro ----------
+// Conta solo il tempo passato sulle domande: si ferma mentre si legge la soluzione.
+const CHIAVE_TEMPI = "eureka-tempi", PENALITA = 5000;
+function tempi(scrivi) {
+  try {
+    const t = JSON.parse(localStorage.getItem(CHIAVE_TEMPI)) || {};
+    if (!scrivi) return t;
+    scrivi(t);
+    localStorage.setItem(CHIAVE_TEMPI, JSON.stringify(t));
+  } catch (e) { /* senza salvataggio il cronometro funziona lo stesso */ }
+  return {};
+}
+// Chi rientra a metà blocco ritrova il suo tempo, con la penalità di chi cambia numeri.
+function riprendiTempo(p, a) {
+  const b = blocco(p.id, a.id);
+  if (!b.svolti) return { ms: 0, svolti: 0, valido: true, da: null };
+  const t = tempi()[p.id + ":" + a.id];
+  return t && t.data === oggi() && t.svolti === b.svolti ? { ms: t.ms + PENALITA, svolti: b.svolti, valido: true, da: null } : { ms: 0, svolti: b.svolti, valido: false, da: null };
+}
+const trascorso = (t) => t.ms + (t.da ? Date.now() - t.da : 0);
+function fermaTempo() {
+  const t = sess?.tempo;
+  if (t?.da) { t.ms = trascorso(t); t.da = null; }
+}
+function disegnaTempo() {
+  const el = document.getElementById("tempo"), t = sess?.tempo;
+  if (!el || !t) return;
+  const rec = recordDi(sess.p.id, sess.arg.id, quanti(sess.arg)), ms = trascorso(t);
+  el.textContent = t.valido ? durata(ms, false) : "–";
+  el.parentElement.classList.toggle("avanti", !!rec && t.valido && !sess.sbagliato && ms < rec.ms);
+  el.parentElement.classList.toggle("spento", !t.valido || sess.sbagliato);
+}
+setInterval(disegnaTempo, 200);
 
 function prossimoArgomento() {
   if (!sess.misto) return sess.argomenti[0];
@@ -228,6 +266,7 @@ function prossimoTipo(arg) {
   return tipo;
 }
 function prossimo(stesso) {
+  if (stesso && sess.tempo) { fermaTempo(); sess.tempo.ms += PENALITA; }
   const arg = stesso ? sess.arg : prossimoArgomento();
   const tipo = stesso ? sess.tipo : prossimoTipo(arg), peso = bisogno(sess.p.id, arg.id);
   let es;
@@ -239,6 +278,7 @@ function prossimo(stesso) {
   $("#consegna").textContent = (sess.misto ? arg.nome + " · " : "") + (es.consegna || arg.modulo.consegna);
   $("#premio").innerHTML = "";
   esito("", es.risposta.modo === "scelta" ? "Scegli una risposta." : "Scrivi il risultato e premi Verifica.");
+  if (sess.tempo) sess.tempo.da = Date.now();
   disegnaTasti(); disegna(); disegnaObiettivo();
 }
 
@@ -277,8 +317,7 @@ function disegna() {
   }
   $("#soluzione").hidden = finito || !sess.tentativi;
   const avanti = $("#avanti");
-  avanti.textContent = finito ? "Prossimo esercizio" : "Cambia numeri";
-  if (!finito && r.modo === "scelta") avanti.textContent = "Cambia domanda";
+  avanti.textContent = finito ? (sess.finale ? "Vedi il risultato" : "Prossimo esercizio") : (r.modo === "scelta" ? "Cambia domanda" : "Cambia numeri") + (sess.tempo ? ` (+${PENALITA / 1000} s)` : "");
   avanti.hidden = !finito && sess.tentativi > 0;
   avanti.classList.toggle("verde", finito);
 }
@@ -307,38 +346,107 @@ function disegnaObiettivo() {
     return;
   }
   const a = sess.argomenti[0], st = stato(sess.p, a), inSerie = profilo(sess.p.id).attivi.lista.includes(a.id);
-  const b = blocco(sess.p.id, a.id), tot = quanti(a);
+  const f = sess.finale, tot = quanti(a), b = f ? { svolti: f.svolti, giusti: f.giusti, pagati: 0 } : blocco(sess.p.id, a.id);
+  sess.sbagliato = b.giusti < b.svolti;
   const nota = !inSerie ? "Allenamento libero" : `Serie: ${giorni(st.serie)}${st.fattoOggi ? ", oggi fatto" : ""}`;
-  const moneta = b.pagati < REGOLE.paghe ? MONETA : "";
-  el.innerHTML = `<div class="obiettivo-su"><b>Blocco ${b.svolti} / ${tot} ${moneta}</b><span class="tenue">${nota}</span></div>${barra(b.svolti, b.giusti, tot)}
-    <p class="piccolo tenue">${errori(b, tot)}.${moneta ? "" : " Per oggi hai preso tutte le monete dei blocchi di questo argomento."}</p>`;
+  const moneta = b.pagati < REGOLE.paghe ? MONETA : "", rec = recordDi(sess.p.id, a.id, tot);
+  el.innerHTML = `<div class="obiettivo-su"><b>Blocco ${b.svolti} / ${tot} ${moneta}</b><div class="tempi"><span class="crono">${OROLOGIO.replace("Record", "Tempo")}<span id="tempo"></span></span><span class="record">Record <b>${rec ? durata(rec.ms) : "–"}</b></span></div></div>${barra(b.svolti, b.giusti, tot)}
+    <p class="piccolo tenue fila">${f ? "Blocco finito" : errori(b, tot)}${moneta ? "" : ", ma per oggi hai preso tutte le monete di questo argomento"}.<span class="spinge">${nota}</span></p>`;
+  disegnaTempo();
 }
 
 function segna(giusto) {
   if (++sess.tentativi > 1) return;
-  const { p, arg, tipo, misto } = sess, prima = stato(p, arg), avevo = saldo(p.id);
-  const { salvato, fine } = registra(p.id, arg.id, sess.es.voce || tipo, giusto, { misto, esercizi: quanti(arg, misto) });
-  const dopo = stato(p, arg), presi = saldo(p.id) - avevo;
+  const { p, arg, tipo, misto } = sess, tot = quanti(arg, misto), prima = stato(p, arg), t = sess.tempo;
+  fermaTempo();
+  const e = registra(p.id, arg.id, sess.es.voce || tipo, giusto, { misto, esercizi: tot, tempo: t?.valido ? t.ms : null });
+  const dopo = stato(p, arg), avanza = dopo.fattoOggi && !prima.fattoOggi;
+  if (t) {
+    t.svolti++;
+    // se nel frattempo è passata la mezzanotte il blocco è ripartito: il tempo non vale più
+    if (!e.fine && t.svolti !== e.svolti) Object.assign(t, { svolti: e.svolti, valido: false });
+    tempi((x) => { if (e.fine) delete x[p.id + ":" + arg.id]; else if (t.valido) x[p.id + ":" + arg.id] = { data: oggi(), svolti: t.svolti, ms: t.ms }; });
+  }
+  sess.incasso += e.presi;
+  const medaglia = avanza ? LIVELLI.find((l) => l.giorni === dopo.serie) : null;
+  if (medaglia) (sess.medaglie ||= []).push(medaglia);
+  // Il blocco è finito (nel misto: tutte le serie sono fatte): il risultato arriva in una finestra.
+  const chiuso = misto ? avanza && sess.argomenti.every((a) => stato(p, a).fattoOggi) : !!e.fine;
+  if (chiuso) sess.finale = { ...e, tot, ms: t?.valido ? t.ms : null, serie: avanza && !misto ? dopo.serie : 0, incasso: sess.incasso, medaglie: sess.medaglie || [] };
   disegnaObiettivo();
-  mostraSaldo(p, presi > 0);
-  if (!salvato) { $("#premio").innerHTML = `<section class="scheda avviso">Il browser non permette di salvare: i progressi andranno persi alla chiusura.</section>`; return; }
-  const guadagno = presi > 0 ? `<span class="guadagno">+${presi} ${MONETA}</span>` : "";
-  const premio = (cls, icona, titolo, frase) => { $("#premio").innerHTML = `<section class="scheda premio ${cls}">${icona ? `<div class="bollo">${icona}</div>` : ""}<div><h2>${esc(titolo)}</h2><p>${esc(frase)}</p></div>${guadagno}</section>`; };
-  if (dopo.fattoOggi && !prima.fattoOggi) {
-    const liv = LIVELLI.find((l) => l.giorni === dopo.serie);
-    coriandoli();
-    if (liv) premio(liv.id, ICONE[liv.id], liv.nome + "!", `${giorni(dopo.serie)} di fila con ${arg.nome}.`);
-    else premio("", "", "Giornata completata!", `${arg.nome}: serie a ${giorni(dopo.serie)}.`);
-  } else if (fine === "superato" && !misto) premio("", "", "Blocco superato!", arg.nome);
-  else if (fine === "fallito" && !(misto && prima.fattoOggi)) premio("neutro", "", "Troppi errori", `${misto ? arg.nome + ": il" : "Il"} blocco riparte da zero. Ce la fai!`);
+  if (!chiuso) mostraSaldo(p, e.presi > 0);
+  if (!e.salvato) $("#premio").innerHTML = `<section class="scheda avviso">Il browser non permette di salvare: i progressi andranno persi alla chiusura.</section>`;
+  else if (misto && !chiuso && (avanza || (e.fine === "fallito" && !prima.fattoOggi))) {
+    $("#premio").innerHTML = `<section class="scheda premio ${avanza ? "" : "neutro"}"><div><h2>${avanza ? "Fatto" : "Troppi errori"}: ${esc(arg.nome)}</h2><p>${avanza ? `Serie a ${giorni(dopo.serie)}.` : "Questa parte riparte da zero. Ce la fai!"}</p></div>${e.presi > 0 ? `<span class="guadagno">+${e.presi} ${MONETA}</span>` : ""}</section>`;
+  }
 }
 
-function coriandoli() {
+// ---------- fine del blocco ----------
+const fermo = matchMedia("(prefers-reduced-motion: reduce)");
+const pausa = (ms) => new Promise((ok) => setTimeout(ok, fermo.matches ? 0 : ms));
+async function mostraFinale() {
+  const mia = sess, f = mia?.finale;
+  if (!f || mia.aperto) return;
+  mia.aperto = true;
+  const { p, misto } = mia, ok = misto || f.fine === "superato", tutte = !misto && f.giusti === f.tot, vince = f.record?.vecchio;
+  const titolo = misto ? "Misto completato!" : !ok ? "Blocco non superato" : vince ? "Nuovo record!" : tutte ? "Perfetto!" : "Blocco superato!";
+  const righe = [];
+  if (!misto && f.ms && ok) righe.push(`${OROLOGIO.replace("Record", "Tempo")} <b>${durata(f.ms)}</b>${vince ? ` <s>${durata(vince)}</s>` : f.record ? " primo record!" : ""}`);
+  if (f.serie) righe.push(`${FIAMMA} Serie a <b>${giorni(f.serie)}</b>`);
+  for (const l of f.medaglie) righe.push(`${ICONE[l.id]} <b>${esc(l.nome)}</b>`);
+  if (!ok) righe.push(`Per superarlo ne servono ${giuste(f.tot)} giusti su ${f.tot}.`);
+  else if (!misto && !tutte) righe.push("Con tutte le risposte giuste vale anche il record.");
+  const base = misto ? f.incasso : f.presi;
+  const cassa = !ok ? "" : base ? `<div class="cassa"><span class="gruzzolo">${MONETA.replace('class="moneta"', 'class="moneta grande"')}</span><b class="somma" aria-label="${monete(base + f.doppio)}">+0</b>${f.doppio ? `<span class="due-x" aria-hidden="true">2×</span>` : ""}</div>`
+    : `<p class="tenue">Le monete di oggi per questo argomento le hai già prese tutte.</p>`;
+  const scelta = finestra(`<div class="centro finale ${ok ? "bene" : ""}"><h2 id="titolo-finestra">${titolo}</h2>
+      <div class="cubo" ${tinta(aspetto(p).colore)}>${personaggio(aspetto(p).avatar, ok ? "felice" : "pensa")}</div>
+      ${misto ? "" : `<p class="totale"><b>${f.giusti}</b> <span>giusti su ${f.svolti}</span></p>`}
+      ${righe.length ? `<ul class="righe-finale">${righe.map((x) => `<li>${x}</li>`).join("")}</ul>` : ""}${cassa}</div>
+    <div class="fila due"><button class="btn" type="button" data-chiudi="basta">Basta così</button><button class="btn verde" type="button" data-chiudi="ancora" autofocus>${ok ? "Ancora" : "Riprova"}</button></div>`);
+  if (ok) coriandoli();
+  if (ok && base) incassa(base, f.doppio);
+  const v = await scelta;
+  if (sess !== mia) return;
+  mostraSaldo(p, ok && base > 0);
+  if (v === "basta") { location.hash = mia.indietro; return; }
+  Object.assign(mia, { finale: null, aperto: false, incasso: 0, medaglie: null, coda: [] });
+  if (mia.tempo) mia.tempo = { ms: 0, svolti: 0, valido: true, da: null };
+  prossimo();
+}
+// Le monete saltano nel conto una alla volta; con un record arriva il 2× e il conto raddoppia.
+async function incassa(base, doppio) {
+  const d = document.querySelector("dialog[open]"), somma = d.querySelector(".somma"), cassa = d.querySelector(".cassa");
+  const conta = async (da, a) => {
+    const passi = Math.min(a - da, 12);
+    for (let i = 1; i <= passi; i++) {
+      somma.textContent = "+" + Math.round(da + (a - da) * i / passi);
+      if (!fermo.matches) {
+        const m = document.createElement("span");
+        m.className = "vola"; m.innerHTML = MONETA;
+        m.style.setProperty("--x", (Math.random() * 260 - 130).toFixed(0) + "px"); m.style.setProperty("--y", (-90 - Math.random() * 70).toFixed(0) + "px");
+        cassa.append(m); setTimeout(() => m.remove(), 700);
+        somma.classList.remove("batte"); void somma.offsetWidth; somma.classList.add("batte");
+      }
+      await pausa(Math.max(60, 900 / passi));
+    }
+  };
+  await pausa(450);
+  await conta(0, base);
+  if (!doppio || !d.open) return;
+  await pausa(350);
+  cassa.classList.add("raddoppia");
+  coriandoli(true);
+  await pausa(650);
+  await conta(base, base + doppio);
+}
+
+function coriandoli(oro) {
   const d = document.createElement("div");
-  d.className = "coriandoli";
+  d.className = "coriandoli"; d.setAttribute("aria-hidden", "true");
   const colori = ["#3EC6FF", "#FF7F9E", "#FFC93C", "#5BE08A", "#5B7CFF"];
-  d.innerHTML = Array.from({ length: 40 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${colori[i % 5]};animation-delay:${Math.random() * 0.6}s"></i>`).join("");
-  document.body.append(d);
+  d.innerHTML = Array.from({ length: oro ? 26 : 60 }, (_, i) => `<i class="${oro ? "oro" : ""}" style="left:${(Math.random() * 100).toFixed(1)}%;${oro ? "" : `background:${colori[i % 5]};`}animation-delay:${(Math.random() * 0.7).toFixed(2)}s">${oro ? MONETA : ""}</i>`).join("");
+  (document.querySelector("dialog[open]") || document.body).append(d); // dentro la finestra, altrimenti resterebbero dietro
   setTimeout(() => d.remove(), 3200);
 }
 
@@ -347,6 +455,12 @@ function giudica(giusto) {
   if (giusto) { sess.stato = "fatto"; esito("ok", sess.tentativi === 1 ? "Giusto!" : "Giusto, ce l'hai fatta!", sess.es.soluzione); }
   else { sess.stato = "sbagliato"; esito("ko", "Non è giusto. Riprova!", sess.es.aiuto); }
   disegna();
+  finaleTraPoco();
+}
+// Il tempo di leggere la risposta, poi si apre il risultato
+function finaleTraPoco() {
+  const mia = sess;
+  if (mia.finale && mia.stato === "fatto") setTimeout(() => { if (sess === mia) mostraFinale(); }, mia.tentativi === 1 ? 900 : 1800);
 }
 
 function verifica() {
@@ -395,6 +509,8 @@ function scelta(i) {
   giudica(o === r.giusta);
 }
 
+const avantiTutta = () => (sess.finale ? mostraFinale() : prossimo(sess.stato !== "fatto"));
+
 // ---------- eventi e navigazione ----------
 app.addEventListener("mousedown", (e) => { if (e.target.closest("[data-k],[data-op],#avanti,#soluzione")) e.preventDefault(); });
 app.addEventListener("click", (e) => {
@@ -409,7 +525,7 @@ app.addEventListener("click", (e) => {
   else if (b.dataset.attiva) { cambiaAttivo(rotta()[0], b.dataset.attiva); vai(); app.querySelector(`[data-attiva="${b.dataset.attiva}"]`)?.focus({ preventScroll: true }); }
   else if (b.dataset.k) premi(b.dataset.k);
   else if (b.dataset.op) scelta(+b.dataset.op);
-  else if (b.id === "avanti") prossimo(sess.stato !== "fatto");
+  else if (b.id === "avanti") avantiTutta();
   else if (b.id === "soluzione") mostraSoluzione();
 });
 document.addEventListener("keydown", (e) => {
@@ -418,7 +534,7 @@ document.addEventListener("keydown", (e) => {
   if (k === "Enter") {
     if (e.target.closest("button, a")) return;
     e.preventDefault();
-    if (sess.stato === "fatto") prossimo(); else premi("verifica");
+    if (sess.stato === "fatto") avantiTutta(); else premi("verifica");
   } else if (sess.es.risposta.modo === "scelta") {
     if (/^[1-4]$/.test(k)) scelta(+k - 1);
   } else if (/^[\d+\-/,.]$/.test(k)) { e.preventDefault(); premi(k === "." ? "," : k); }

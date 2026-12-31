@@ -104,13 +104,15 @@ export function unisci(a, b) {
     if (p.attivi.t > q.attivi.t) q.attivi = structuredClone(p.attivi);
     Object.assign(q.acquisti, p.acquisti);
     Object.assign(q.visti, p.visti);
+    Object.assign(q.bonus, p.bonus);
+    for (const [arg, r] of Object.entries(p.record || {})) if (!q.record[arg] || r.ms < q.record[arg].ms) q.record[arg] = { ...r };
     if ((p.aspetto?.t || 0) > (q.aspetto.t || 0)) q.aspetto = { ...p.aspetto };
   }
   return esito;
 }
 
 // ---------- salvataggio ----------
-const nuovo = () => ({ giorni: {}, tipi: {}, attivi: { lista: [], t: 0 }, acquisti: {}, aspetto: { t: 0 }, visti: {} });
+const nuovo = () => ({ giorni: {}, tipi: {}, attivi: { lista: [], t: 0 }, acquisti: {}, aspetto: { t: 0 }, visti: {}, record: {}, bonus: {} });
 // Il profilo salvato, con i campi aggiunti nelle versioni più recenti
 const completo = (s, id) => (s.profili[id] = { ...nuovo(), ...s.profili[id] });
 let memoria = null; // usata se il browser non permette di salvare
@@ -138,6 +140,8 @@ function guadagnato(p, data) {
     for (const g of Object.values(giorni)) m += Math.min(somma(g)[6], REGOLE.paghe);
     m += calcola(giorni, data, ricomprati(p, arg)).monete;
   }
+  // le monete raddoppiate dai record
+  for (const n of Object.values(p.bonus || {})) m += n;
   return m;
 }
 export function saldoDi(p, data = oggi()) {
@@ -201,10 +205,17 @@ export function cambiaAspetto(id, cosa) {
   return scrivi(s);
 }
 
-// Restituisce { salvato, fine }: fine è "superato", "fallito" (troppi errori) o null.
-export function registra(id, argomento, tipo, giusto, { misto = false, esercizi = REGOLE.esercizi } = {}) {
+// Il record di tempo di un argomento: vale solo per blocchi di quella lunghezza.
+export function recordDi(id, argomento, esercizi) {
+  const r = profilo(id).record[argomento];
+  return r && r.n === esercizi ? r : null;
+}
+// Restituisce, tra l'altro, fine: "superato", "fallito" (troppi errori) o null.
+// "tempo" sono i millisecondi del blocco: se è tutto giusto può diventare record,
+// e battere un record precedente raddoppia le monete del blocco.
+export function registra(id, argomento, tipo, giusto, { misto = false, esercizi = REGOLE.esercizi, tempo = null } = {}) {
   const s = leggi();
-  const p = completo(s, id);
+  const p = completo(s, id), avevo = guadagnato(p, oggi());
   const inSerie = p.attivi.lista.includes(argomento);
   const giorno = ((p.giorni[argomento] ||= {})[oggi()] ||= {});
   const c = (giorno[s.disp] = moderno(giorno[s.disp] || [0, 0, 0, 0, 0, 0]));
@@ -222,7 +233,17 @@ export function registra(id, argomento, tipo, giusto, { misto = false, esercizi 
   if (fine) { if (misto) { c[10] = c[5]; c[11] = c[4]; } else { c[7] = c[1] - c[5]; c[8] = c[0] - c[4]; } }
   const t = (((p.tipi[argomento] ||= {})[tipo] ||= {})[s.disp] ||= [0, 0]);
   t[0]++; t[1] += ok;
-  return { salvato: scrivi(s), fine };
+  const presi = guadagnato(p, oggi()) - avevo;
+  let record = null, doppio = 0;
+  if (fine === "superato" && !misto && giusti === esercizi && tempo > 0) {
+    const vecchio = p.record[argomento]?.n === esercizi ? p.record[argomento] : null;
+    if (!vecchio || tempo < vecchio.ms) {
+      p.record[argomento] = { ms: tempo, n: esercizi, data: oggi() };
+      record = { vecchio: vecchio?.ms || null };
+      if (vecchio && presi > 0) p.bonus[`${argomento}:${oggi()}:${s.disp}:${c[0]}`] = doppio = presi;
+    }
+  }
+  return { salvato: scrivi(s), fine, svolti, giusti, presi, doppio, record };
 }
 export function cambiaAttivo(id, argomento) {
   const s = leggi();
