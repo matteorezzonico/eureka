@@ -3,7 +3,7 @@
 // in un colpo solo: così non si mescolano mai file vecchi e nuovi.
 // A OGNI PUBBLICAZIONE va aumentata la versione (qui e in app.js, uguale):
 // piccole modifiche 1.0.2 -> 1.0.3, cambiamenti importanti 1.0 -> 1.1.
-const VERSIONE = "1.1.0";
+const VERSIONE = "1.1.2";
 const CACHE = "eureka-" + VERSIONE;
 const FILE = ["./", "index.html", "stile.css", "app.js", "catalogo.js", "progressi.js", "utili.js", "sync.js", "personaggi.js", "storici.js", "mate-caselline.js", "mate-relativi2.js", "mate-poligoni.js", "mate-aree.js", "figure.js", "mate-equivalenze.js",
   "mate-relativi.js", "mate-frazioni.js", "mate-testo.js", "mate-cerchio.js", "ita-verbi.js",

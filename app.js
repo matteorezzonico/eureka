@@ -7,7 +7,7 @@ import * as Sync from "./sync.js";
 import { esc, testo, mescola, durata, MENO } from "./utili.js";
 
 // Uguale al numero in sw.js: va aumentato a ogni pubblicazione.
-const VERSIONE = "1.1.0";
+const VERSIONE = "1.1.2";
 document.getElementById("versione").textContent = "Eureka v" + VERSIONE;
 const app = document.getElementById("app");
 const $ = (s) => app.querySelector(s);
