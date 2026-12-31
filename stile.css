@@ -191,6 +191,10 @@ a { color: inherit; }
 .premio.neutro { background: var(--scheda2); color: var(--testo); box-shadow: 0 6px 0 var(--orlo); }
 .btn.salva { background: var(--oro); color: var(--scuro); box-shadow: 0 5px 0 var(--oro-giu); gap: .4em; flex-wrap: wrap; }
 
+.centro-riga { display: flex; justify-content: center; } .piccolo-btn { font-size: .92rem; min-height: 44px; }
+.campo, .ora select { font: 600 1.15rem "Lexend", sans-serif; color: var(--testo); background: var(--orlo); border: 2px solid var(--spento); border-radius: 14px; padding: 12px 14px; }
+.campo { width: 100%; text-align: center; -webkit-user-select: text; user-select: text; } .ora { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+
 /* Look: avatar e colore */
 .cubo { width: 150px; flex: none; border-radius: 26px; padding: 12px 12px 10px; background: var(--c); box-shadow: 0 7px 0 var(--c-giu); color: var(--scuro); text-decoration: none; text-align: center; font-weight: 700; font-size: .88rem; }
 .cubo .pers { display: block; width: 100%; }

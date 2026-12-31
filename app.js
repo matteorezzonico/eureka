@@ -3,10 +3,11 @@ import { personaggio, AVATAR, COLORI, RARITA } from "./personaggi.js";
 import { REGOLE, LIVELLI, oggi, valido, livello, profilo, registra, cambiaAttivo, tipoDaAllenare, bisogno,
   saldo, statoDi, blocco, giuste, compraAvatar, compraGiorni, possiede, cambiaAspetto, premioPossibile, recordDi,
   donatore, regala, regaliNuovi, segnaVisto } from "./progressi.js";
+import * as Sync from "./sync.js";
 import { esc, testo, mescola, durata, MENO } from "./utili.js";
 
 // Uguale al numero in sw.js: va aumentato a ogni pubblicazione.
-const VERSIONE = "1.0.2";
+const VERSIONE = "1.1.0";
 document.getElementById("versione").textContent = "Eureka v" + VERSIONE;
 const app = document.getElementById("app");
 const $ = (s) => app.querySelector(s);
@@ -180,7 +181,7 @@ async function scegliAvatar(p, idAv) {
 // ---------- schermate ----------
 function vistaChi() {
   app.innerHTML = `<div class="chi pila">${testata("Chi gioca?")}
-    <nav class="persone">${PROFILI.map((p) => { const l = aspetto(p); return `<a class="persona" data-id="${p.id}" ${tinta(l.colore)} href="#/${p.id}">${personaggio(l.avatar)}<b>${esc(p.nome)}</b></a>`; }).join("")}</nav></div>`;
+    <nav class="persone">${PROFILI.map((p) => { const l = aspetto(p); return `<a class="persona" data-id="${p.id}" ${tinta(l.colore)} href="#/${p.id}">${personaggio(l.avatar)}<b>${esc(p.nome)}</b></a>`; }).join("")}</nav>${Sync.disponibile() ? `<div class="centro-riga"><button class="btn piccolo-btn" type="button" id="collega">${Sync.collegato() ? "✓ Dispositivi collegati" : "Collega i dispositivi"}</button></div>` : ""}</div>`;
 }
 
 const SEGNI = { mate: ["+", "%", "="], ita: ["è", "«»", "?"] };
@@ -200,7 +201,46 @@ function vistaHome(p) {
     <section class="eroe"><a class="cubo" ${tinta(look.colore)} href="#/${p.id}/${LOOK}" aria-label="Cambia avatar e colore">${personaggio(look.avatar, haEsercizi && scelti.length && !daFare ? "felice" : "calmo")}<span>Cambia look</span></a><div class="fumetto"><h1 tabindex="-1">Ciao ${esc(p.nome)}!</h1><p>${frase}</p></div></section>
     <nav class="materie" aria-label="Materie">${materie}</nav>` + (haEsercizi ? `<div class="fila"><h2>Le mie serie</h2><div class="spinge">${INFO}</div></div>
     <section class="griglia">${scelti.map((a) => scheda(p, a, true)).join("")}${slot}</section>` + (scelti.length > 1
-      ? `<section class="scheda misto"><div><h2>Allenamento misto</h2><p class="tenue">Mezzo blocco per ogni argomento: tutte le serie avanzano insieme.</p></div><a class="btn verde" href="#/${p.id}/${MISTO}" aria-label="Gioca il misto${incMisto.voce}">Gioca il misto ${incMisto.html}</a></section>` : "") : "");
+      ? `<section class="scheda misto"><div><h2>Allenamento misto</h2><p class="tenue">Mezzo blocco per ogni argomento: tutte le serie avanzano insieme.</p></div><a class="btn verde" href="#/${p.id}/${MISTO}" aria-label="Gioca il misto${incMisto.voce}">Gioca il misto ${incMisto.html}</a></section>` : "") : "") + promemoria(p);
+}
+
+// ---------- collegamento e promemoria ----------
+const ORE = Array.from({ length: 14 }, (_, i) => i + 8);
+function promemoria(p) {
+  if (!Sync.collegato()) return "";
+  const alle = Sync.promemoriaDi(p.id);
+  if (!Sync.puoNotificare()) return `<section class="scheda misto"><div><h2>Promemoria</h2><p class="tenue">Per riceverlo, apri Eureka dall'icona sulla schermata Home o nel Dock.</p></div></section>`;
+  return `<section class="scheda misto"><div><h2>Promemoria</h2><p class="tenue">${alle === null ? "Una notifica al giorno su questo dispositivo, solo se non hai ancora giocato." : `Attivo su questo dispositivo, alle ${alle}.`}</p></div>
+    ${alle === null ? `<label class="ora">Alle <select id="ora">${ORE.map((h) => `<option value="${h}"${h === 17 ? " selected" : ""}>${h}:00</option>`).join("")}</select></label><button class="btn verde" type="button" data-promemoria="si">Attiva</button>` : `<button class="btn" type="button" data-promemoria="no">Spegni</button>`}</section>`;
+}
+const ERRORI = {
+  codice: "Il codice non è quello giusto. Controllalo e riprova.",
+  configurazione: "Il server non è ancora configurato del tutto.",
+  permesso: "Le notifiche sono bloccate. Si attivano nelle impostazioni del dispositivo, alla voce Eureka.",
+};
+const spiega = (e) => ERRORI[e.message] || "Non riesco a raggiungere il server. Controlla la connessione e riprova.";
+async function collega() {
+  if (Sync.collegato()) {
+    if (await conferma("Dispositivi collegati", "<p>I progressi si aggiornano da soli su tutti i dispositivi con lo stesso codice.</p>", null, { altri: { stacca: "Scollega questo dispositivo" } }) === "stacca") { Sync.scollega(); vai(); }
+    return;
+  }
+  let codice = "";
+  const scelta = conferma("Collega i dispositivi", `<p>Scrivi il codice di famiglia. È lo stesso su tutti i dispositivi.</p><input id="codice" class="campo" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Codice di famiglia">`, "Collega");
+  const campo = document.getElementById("codice");
+  campo.addEventListener("input", () => { codice = campo.value; });
+  campo.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); campo.closest("dialog").querySelector("[data-chiudi=si]").click(); } });
+  campo.focus();
+  if (!await scelta || !codice.trim()) return;
+  try { await Sync.sincronizza(codice.trim()); } catch (e) { return conferma("Non collegato", `<p>${spiega(e)}</p>`); }
+  vai();
+  conferma("Collegato!", "<p>I progressi di questo dispositivo e degli altri ora sono uniti.</p>");
+}
+async function cambiaPromemoria(p, b) {
+  const alle = Number($("#ora")?.value);
+  b.disabled = true;
+  try { if (b.dataset.promemoria === "si") await Sync.attivaPromemoria(p, alle); else await Sync.spegniPromemoria(p); }
+  catch (e) { b.disabled = false; return conferma("Promemoria non cambiato", `<p>${spiega(e)}</p>`); }
+  vai();
 }
 
 function vistaMateria(p, m) {
@@ -545,6 +585,8 @@ app.addEventListener("click", (e) => {
   else if (b.dataset.chi) chiE(p, b.dataset.chi);
   else if (b.dataset.avatar) scegliAvatar(p, b.dataset.avatar);
   else if (b.dataset.colore) { cambiaAspetto(p.id, { colore: b.dataset.colore }); vistaLook(p); app.querySelector(`[data-colore="${b.dataset.colore}"]`).focus({ preventScroll: true }); }
+  else if (b.id === "collega") collega();
+  else if (b.dataset.promemoria) cambiaPromemoria(p, b);
   else if (b.dataset.togli) togliSerie(p, b.dataset.togli);
   else if (b.dataset.aggiungi) scegliSerie(p);
   else if (b.dataset.k) premi(b.dataset.k);
@@ -594,6 +636,10 @@ document.addEventListener("visibilitychange", () => {
   if (sess) { giornoMostrato = oggi(); disegnaObiettivo(); mostraSaldo(sess.p); } else vai();
 });
 vai();
+// Quando arrivano progressi da un altro dispositivo, aggiorna la pagina senza disturbare chi sta giocando.
+Sync.avvia(() => {
+  if (sess) mostraSaldo(sess.p); else if (!document.querySelector("dialog[open]")) { const y = window.scrollY; vai(); window.scrollTo(0, y); }
+});
 if ("serviceWorker" in navigator) {
   const sw = navigator.serviceWorker, aggiornamento = !!sw.controller;
   sw.addEventListener("controllerchange", () => {

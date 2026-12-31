@@ -123,9 +123,27 @@ function leggi() {
   } catch (e) { /* dati assenti o illeggibili */ }
   return memoria || { v: 1, disp: Math.random().toString(36).slice(2, 10), profili: {} };
 }
+let alSalvataggio = () => {};
+export const quandoSalva = (f) => { alSalvataggio = f; };
 function scrivi(s) {
   memoria = s;
+  alSalvataggio();
   try { localStorage.setItem(CHIAVE, JSON.stringify(s)); return true; } catch (e) { return false; }
+}
+// Per la sincronizzazione: i dati di questo dispositivo, con il suo nome fissato una volta per tutte
+export function statoGrezzo() {
+  const s = leggi();
+  if (!localStorage.getItem(CHIAVE)) scrivi(s);
+  return s;
+}
+// Aggiunge i progressi degli altri dispositivi. Restituisce true se è arrivato qualcosa di nuovo.
+export function assorbi(altri) {
+  const prima = leggi();
+  const dopo = altri.reduce((a, b) => (b?.v === 1 && b.profili ? unisci(a, b) : a), prima);
+  // confronta il contenuto, non l'ordine in cui è scritto
+  const ordina = (x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, ordina(x[k])])) : x);
+  if (JSON.stringify(ordina(prima)) === JSON.stringify(ordina(dopo))) return false;
+  return scrivi(dopo);
 }
 export const profilo = (id) => completo(leggi(), id);
 

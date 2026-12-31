@@ -185,5 +185,5 @@ assert.deepEqual(P.unisci(U, B), U, "unire due volte non raddoppia");
 // --- uso offline: tutti i file sono nell'elenco ---
 const sw = readFileSync("sw.js", "utf8");
 const num_ = (f) => readFileSync(f, "utf8").match(/const VERSIONE = "(\d+\.\d+\.\d+)"/)[1]; assert.equal(num_("sw.js"), num_("app.js"), "stessa versione in sw.js e app.js");
-for (const f of readdirSync(".")) if (!/^(sw\.js|test\.mjs|README\.md)$/.test(f)) assert.ok(sw.includes(`"${f}"`), "manca in sw.js: " + f);
+for (const f of readdirSync(".")) if (!/^(sw\.js|test\.mjs|README\.md|cloudflare-worker\.js)$/.test(f)) assert.ok(sw.includes(`"${f}"`), "manca in sw.js: " + f);
 console.log("Tutto a posto:", quanti, "esercizi controllati");

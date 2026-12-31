@@ -6,6 +6,7 @@ App di esercizi quotidiani. È un sito statico: si pubblica caricando tutti i fi
 - `figure.js`: i disegni della geometria.
 - `progressi.js`: regole di serie e monete, e salvataggio.
 - `app.js`, `stile.css`: schermate.
+- `sync.js`: collegamento tra i dispositivi e promemoria. `cloudflare-worker.js` è la parte server, da incollare in Cloudflare.
 - **A ogni pubblicazione** aumentare `VERSIONE` in `sw.js` e in `app.js`: è il segnale che fa aggiornare i dispositivi.
 - `test.mjs`: controlli automatici, si lanciano con `node test.mjs`.
 
