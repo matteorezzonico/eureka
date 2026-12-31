@@ -5,6 +5,9 @@ import { REGOLE, LIVELLI, oggi, valido, livello, profilo, registra, cambiaAttivo
   donatore, regala, regaliNuovi, segnaVisto } from "./progressi.js";
 import { esc, testo, mescola, durata, MENO } from "./utili.js";
 
+// Uguale al numero in sw.js: va aumentato a ogni pubblicazione.
+const VERSIONE = "1.0.2";
+document.getElementById("versione").textContent = "Eureka v" + VERSIONE;
 const app = document.getElementById("app");
 const $ = (s) => app.querySelector(s);
 const MISTO = "misto", LOOK = "look";
@@ -22,7 +25,7 @@ const giorni = (n) => n + (n === 1 ? " giorno" : " giorni");
 const tuttiDi = (p) => p.materie.flatMap((m) => argomentiDi(m).map((a) => ({ ...a, materia: m })));
 const attiviDi = (p) => { const l = profilo(p.id).attivi.lista; return tuttiDi(p).filter((a) => l.includes(a.id)); };
 const stato = (p, a) => statoDi(p.id, a.id);
-const MONETA = `<svg class="moneta" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#C98B00"/><circle cx="12" cy="11" r="10" fill="#FFC93C"/><circle cx="12" cy="11" r="7" fill="none" stroke="#C98B00" stroke-width="1.6"/><path d="M9.5 14.5v-7h3.2a2.3 2.3 0 0 1 0 4.6H9.5" fill="none" stroke="#C98B00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const MONETA = `<svg class="moneta" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#C98B00"/><circle cx="12" cy="11" r="10" fill="#FFC93C"/><circle cx="12" cy="11" r="7" fill="none" stroke="#C98B00" stroke-width="1.6"/><path d="M14.2 7H10v8h4.2M10 11h3.5" fill="none" stroke="#C98B00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const monete = (n) => n + (n === 1 ? " moneta" : " monete");
 // Il premio sul pulsante "Gioca": le monete che si prendono superando il prossimo blocco
 function incentivo(p, ids, misto) {
@@ -59,15 +62,36 @@ function serie(st) {
     <div class="pista" role="img" aria-label="${prese.length ? "Conquistate: " + esc(prese.join(", ")) : "Nessuna medaglia ancora"}"><div class="pieno" style="width:${Math.min(st.serie / 15, 1) * 100}%"></div>
     ${LIVELLI.map((l) => `<span class="tappa" style="left:${l.giorni / 15 * 100}%">${(st.migliore >= l.giorni ? ICONE : SPENTE)[l.id]}</span>`).join("")}</div></div>`;
 }
-function scheda(p, a, conPulsante) {
-  const attivi = profilo(p.id).attivi.lista, attivo = attivi.includes(a.id), st = stato(p, a);
-  const pieno = !attivo && attivi.length >= REGOLE.maxAttivi;
-  const prese = LIVELLI.filter((l) => st.migliore >= l.giorni), inc = incentivo(p, [a.id]), rec = recordDi(p.id, a.id, quanti(a));
-  return `<article class="scheda arg" data-materia="${a.materia.id}"><div class="arg-su"><div class="icona">${a.icona}</div><div><h3>${esc(a.nome)}</h3><p class="piccolo tenue">${esc(a.nota)}</p><p class="piccolo tenue">${quanti(a)} esercizi${rec ? ` · <span class="rec">${OROLOGIO} ${durata(rec.ms)}</span>` : ""}</p></div></div>
-    ${attivo && st.offerta ? `<button class="btn salva" type="button" data-salva="${a.id}">Salva la serie da ${giorni(st.offerta.serie)} ${MONETA}${st.offerta.costo}</button>` : ""}
-    ${attivo ? serie(st) : prese.length ? `<div class="fila libero" role="img" aria-label="Medaglie conquistate">${prese.map((l) => `<span style="width:32px">${ICONE[l.id]}</span>`).join("")}</div>` : ""}
+// conSerie: la scheda completa della pagina personale. Nelle materie resta solo l'essenziale.
+function scheda(p, a, conSerie) {
+  const st = stato(p, a), inc = incentivo(p, [a.id]), rec = recordDi(p.id, a.id, quanti(a));
+  return `<article class="scheda arg" data-id="${a.id}" data-materia="${a.materia.id}"><div class="arg-su"><div class="icona">${a.icona}</div><div><h3>${esc(a.nome)}</h3><p class="piccolo tenue">${esc(a.nota)}</p>${rec ? `<p class="piccolo rec">${OROLOGIO} ${durata(rec.ms)}</p>` : ""}</div></div>
+    ${conSerie && st.offerta ? `<button class="btn salva" type="button" data-salva="${a.id}">Salva la serie da ${giorni(st.offerta.serie)} ${MONETA}${st.offerta.costo}</button>` : ""}
+    ${conSerie ? serie(st) : ""}
     <div class="fila"><a class="btn primario" href="#/${p.id}/${a.materia.id}/${a.id}" aria-label="Gioca: ${esc(a.nome)}${inc.voce}">Gioca ${inc.html}</a>
-    ${conPulsante ? `<button class="btn" type="button" data-attiva="${a.id}" ${pieno ? "disabled" : ""} aria-label="${attivo ? "Togli la serie" : "Avvia una serie"}: ${esc(a.nome)}">${attivo ? "Togli serie" : "Avvia serie"}</button>` : ""}</div></article>`;
+    ${conSerie ? `<button class="btn" type="button" data-togli="${a.id}" aria-label="Togli la serie: ${esc(a.nome)}">Togli</button>` : ""}</div></article>`;
+}
+// Si sceglie un argomento per un posto libero
+async function scegliSerie(p) {
+  const attivi = profilo(p.id).attivi.lista;
+  const voci = p.materie.map((m) => {
+    const liberi = argomentiDi(m).filter((a) => !attivi.includes(a.id));
+    return liberi.length ? `<h3>${esc(m.nome)}</h3><div class="scelte" data-materia="${m.id}">${liberi.map((a) => {
+      const prese = LIVELLI.filter((l) => stato(p, a).migliore >= l.giorni);
+      return `<button class="btn scelta-serie" type="button" data-chiudi="serie:${a.id}"><span class="icona">${a.icona}</span><span>${esc(a.nome)}</span>${prese.length ? `<span class="spinge mini" role="img" aria-label="Medaglie già conquistate">${prese.map((l) => ICONE[l.id]).join("")}</span>` : ""}</button>`;
+    }).join("")}</div>` : "";
+  }).join("");
+  const v = await finestra(`<h2 id="titolo-finestra">Scegli una serie</h2><p class="tenue piccolo">Un blocco superato al giorno la fa crescere.</p><div class="elenco">${voci}</div><button class="btn" type="button" data-chiudi="no">Annulla</button>`);
+  if (!v.startsWith("serie:")) return;
+  cambiaAttivo(p.id, v.slice(6));
+  vai();
+  app.querySelector(`[data-togli="${v.slice(6)}"]`)?.closest(".arg").querySelector(".primario").focus({ preventScroll: true });
+}
+async function togliSerie(p, idA) {
+  const a = tuttiDi(p).find((x) => x.id === idA), n = stato(p, a).serie;
+  if (n && !await conferma("Togli la serie?", `<p>${esc(a.nome)} è a ${giorni(n)}. Se la togli, i giorni non contano più. Medaglie e monete restano.</p>`, "Togli")) return;
+  cambiaAttivo(p.id, idA);
+  vai();
 }
 function finestra(html) {
   const d = document.createElement("dialog");
@@ -163,26 +187,25 @@ const SEGNI = { mate: ["+", "%", "="], ita: ["è", "«»", "?"] };
 function vistaHome(p) {
   const scelti = attiviDi(p), daFare = scelti.filter((a) => !stato(p, a).fattoOggi).length;
   const haEsercizi = tuttiDi(p).length > 0, look = aspetto(p);
-  const frase = !haEsercizi ? "I tuoi esercizi arrivano presto." : !scelti.length ? "Scegli una materia e avvia la tua prima serie."
+  const frase = !haEsercizi ? "I tuoi esercizi arrivano presto." : !scelti.length ? "Aggiungi la tua prima serie qui sotto."
     : daFare ? `Oggi ${daFare === 1 ? "ti manca 1 serie" : `ti mancano ${daFare} serie`}.` : "Tutte le serie di oggi sono fatte!";
   const materie = p.materie.map((m) => {
     const n = argomentiDi(m).length;
     return `<a class="materia" data-materia="${m.id}" data-id="${m.id}" href="#/${p.id}/${m.id}"><div class="segni" aria-hidden="true">${(SEGNI[m.id] || []).map((s) => `<span>${s}</span>`).join("")}</div>
       <h2>${esc(m.nome)}</h2><p>${n ? n + (n === 1 ? " argomento" : " argomenti") : "In arrivo"}</p></a>`;
   }).join("");
-  const slot = Array.from({ length: REGOLE.maxAttivi - scelti.length }, () => `<div class="scheda vuoto"><h3>Posto libero</h3><p class="piccolo tenue">Avvia una serie da una materia</p></div>`).join("");
+  const slot = Array.from({ length: REGOLE.maxAttivi - scelti.length }, () => `<button class="scheda vuoto" type="button" data-aggiungi="1"><span class="piu" aria-hidden="true">+</span><span>Aggiungi una serie</span></button>`).join("");
   const incMisto = scelti.length > 1 ? incentivo(p, scelti.filter((a) => !stato(p, a).fattoOggi).map((a) => a.id), true) : null;
   app.innerHTML = `<header class="fila barra-su"><a class="btn" href="#/">Cambia giocatore</a></header>
     <section class="eroe"><a class="cubo" ${tinta(look.colore)} href="#/${p.id}/${LOOK}" aria-label="Cambia avatar e colore">${personaggio(look.avatar, haEsercizi && scelti.length && !daFare ? "felice" : "calmo")}<span>Cambia look</span></a><div class="fumetto"><h1 tabindex="-1">Ciao ${esc(p.nome)}!</h1><p>${frase}</p></div></section>
-    <nav class="materie" aria-label="Materie">${materie}</nav>` + (haEsercizi ? `<div class="fila"><h2>Le tue serie</h2><div class="spinge">${INFO}</div></div>
-    <section class="griglia">${scelti.map((a) => scheda(p, a, false)).join("")}${slot}</section>` + (scelti.length > 1
+    <nav class="materie" aria-label="Materie">${materie}</nav>` + (haEsercizi ? `<div class="fila"><h2>Le mie serie</h2><div class="spinge">${INFO}</div></div>
+    <section class="griglia">${scelti.map((a) => scheda(p, a, true)).join("")}${slot}</section>` + (scelti.length > 1
       ? `<section class="scheda misto"><div><h2>Allenamento misto</h2><p class="tenue">Mezzo blocco per ogni argomento: tutte le serie avanzano insieme.</p></div><a class="btn verde" href="#/${p.id}/${MISTO}" aria-label="Gioca il misto${incMisto.voce}">Gioca il misto ${incMisto.html}</a></section>` : "") : "");
 }
 
 function vistaMateria(p, m) {
-  const n = profilo(p.id).attivi.lista.length;
-  app.innerHTML = testata(m.nome, ["#/" + p.id, "Home"], m.categorie.length ? `<span class="piccolo tenue">Serie ${n} / ${REGOLE.maxAttivi}</span>${INFO}` : "") + (m.categorie.length
-    ? m.categorie.map((c) => `<section class="categoria"><h2>${esc(c.nome)}</h2><div class="griglia">${c.argomenti.map((a) => scheda(p, { ...a, materia: m }, true)).join("")}</div></section>`).join("")
+  app.innerHTML = testata(m.nome, ["#/" + p.id, "Home"]) + (m.categorie.length
+    ? m.categorie.map((c) => `<section class="categoria"><h2>${esc(c.nome)}</h2><div class="griglia">${c.argomenti.map((a) => scheda(p, { ...a, materia: m }, false)).join("")}</div></section>`).join("")
     : `<section class="eroe">${personaggio(aspetto(p).avatar, "pensa")}<div class="fumetto"><p>Gli esercizi di ${esc(m.nome.toLowerCase())} non ci sono ancora.</p></div></section>`);
 }
 
@@ -522,7 +545,8 @@ app.addEventListener("click", (e) => {
   else if (b.dataset.chi) chiE(p, b.dataset.chi);
   else if (b.dataset.avatar) scegliAvatar(p, b.dataset.avatar);
   else if (b.dataset.colore) { cambiaAspetto(p.id, { colore: b.dataset.colore }); vistaLook(p); app.querySelector(`[data-colore="${b.dataset.colore}"]`).focus({ preventScroll: true }); }
-  else if (b.dataset.attiva) { cambiaAttivo(rotta()[0], b.dataset.attiva); vai(); app.querySelector(`[data-attiva="${b.dataset.attiva}"]`)?.focus({ preventScroll: true }); }
+  else if (b.dataset.togli) togliSerie(p, b.dataset.togli);
+  else if (b.dataset.aggiungi) scegliSerie(p);
   else if (b.dataset.k) premi(b.dataset.k);
   else if (b.dataset.op) scelta(+b.dataset.op);
   else if (b.id === "avanti") avantiTutta();
@@ -541,8 +565,10 @@ document.addEventListener("keydown", (e) => {
   else if (k === "Backspace") { e.preventDefault(); premi("canc"); }
 });
 
+let daRicaricare = false; // c'è una versione nuova, pronta
 const rotta = () => location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
 function vai() {
+  if (daRicaricare) return location.reload();
   const [idP, idM, idA] = rotta();
   sess = null; giornoMostrato = oggi();
   document.querySelector("dialog[open]")?.close();
@@ -568,5 +594,15 @@ document.addEventListener("visibilitychange", () => {
   if (sess) { giornoMostrato = oggi(); disegnaObiettivo(); mostraSaldo(sess.p); } else vai();
 });
 vai();
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator) {
+  const sw = navigator.serviceWorker, aggiornamento = !!sw.controller;
+  sw.addEventListener("controllerchange", () => {
+    if (!aggiornamento) return; // prima installazione: è già la versione giusta
+    if (sess) daRicaricare = true; else location.reload(); // mai a metà di un esercizio
+  });
+  sw.register("sw.js", { updateViaCache: "none" }).then((reg) => {
+    // Su iPad l'app resta aperta per giorni: cerca aggiornamenti ogni volta che torna in primo piano.
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
+}
 navigator.storage?.persist?.().catch(() => {});

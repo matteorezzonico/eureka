@@ -21,7 +21,7 @@ body {
 }
 .wrap {
   max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px;
-  padding: calc(18px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(36px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));
+  padding: calc(18px + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) 24px calc(20px + env(safe-area-inset-left));
 }
 h1, h2, h3, p { margin: 0; }
 h1, h2, h3 { font-family: var(--gioco); font-weight: 400; letter-spacing: .01em; line-height: 1.1; text-wrap: balance; }
@@ -54,8 +54,9 @@ a { color: inherit; }
 .testata h1 { min-width: 0; }
 
 /* Scelta del giocatore */
-.chi { min-height: calc(100vh - 90px); min-height: calc(100dvh - 90px); justify-content: center; gap: 28px; }
+.chi { min-height: calc(100vh - 90px); min-height: calc(100dvh - 130px); justify-content: center; gap: 28px; }
 .chi .testata { justify-content: center; } .chi h1 { font-size: 2.8rem; text-align: center; }
+.versione { text-align: center; color: var(--spento); font-size: .75rem; padding: 0 20px calc(14px + env(safe-area-inset-bottom)); }
 .persone { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 24px; width: 100%; max-width: 760px; margin: 0 auto; }
 .persona { border-radius: 32px; text-decoration: none; padding: 26px 26px 22px; text-align: center; transition: transform .06s, box-shadow .06s; background: var(--c); box-shadow: 0 10px 0 var(--c-giu); color: var(--scuro); }
 .persona:active { transform: translateY(10px); box-shadow: 0 0 0 var(--c-giu); }
@@ -96,8 +97,11 @@ a { color: inherit; }
 .pista .pieno { height: 100%; border-radius: 9px; background: var(--col); min-width: 0; box-shadow: inset 0 4px 0 rgba(255,255,255,.28); }
 .tappa { position: absolute; top: 50%; width: 32px; height: 32px; transform: translate(-50%, -50%); border-radius: 50%; background: var(--orlo); display: grid; place-items: center; }
 .tappa svg { width: 24px; height: 24px; }
-.libero { min-height: 40px; }
-.vuoto { border: 3px dashed var(--spento); background: transparent; box-shadow: none; display: grid; place-content: center; text-align: center; gap: 4px; min-height: 180px; }
+.vuoto { font: inherit; font-weight: 600; color: var(--tenue); border: 3px dashed var(--spento); background: transparent; box-shadow: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 180px; }
+.vuoto:active { background: var(--fondo2); } .piu { font: 400 2.6rem/1 var(--gioco); color: var(--testo); }
+.elenco { display: grid; gap: 10px; margin: 16px 0 20px; } .elenco h3 { margin-top: 6px; } .elenco + .btn { width: 100%; }
+.scelte { display: grid; gap: 12px; } dialog .scelta-serie { justify-content: flex-start; text-align: left; gap: 12px; padding: 8px 14px 8px 10px; }
+.scelta-serie .icona { width: 40px; height: 40px; border-radius: 12px; font-size: 1.05rem; } .scelta-serie .icona svg { width: 24px; height: 24px; } .mini { display: inline-flex; gap: 2px; } .mini svg { width: 20px; height: 20px; }
 .misto { display: flex; align-items: center; gap: 14px 20px; flex-wrap: wrap; } .misto > div { flex: 1; min-width: 220px; }
 
 /* Esercizio */
@@ -196,7 +200,7 @@ a.cubo:active { transform: translateY(7px); box-shadow: 0 0 0 var(--c-giu); }
 .colori { display: grid; grid-template-columns: repeat(5, minmax(48px, 72px)); gap: 16px 14px; }
 .colore { aspect-ratio: 1; border: 0; border-radius: 18px; background: var(--c); box-shadow: 0 5px 0 var(--c-giu); color: var(--scuro); font: 800 1.6rem/1 "Lexend", sans-serif; cursor: pointer; padding: 0; }
 .colore[aria-pressed="true"] { outline: 4px solid #fff; outline-offset: 3px; }
-.premio-btn { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; padding: 3px 9px 3px 10px; border-radius: 11px; background: var(--scuro); color: var(--oro); white-space: nowrap; }
+.premio-btn { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; white-space: nowrap; }
 .posto { position: relative; display: grid; }
 .info { position: absolute; top: 0; right: 0; width: 46px; height: 46px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
 .info span { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--r); color: var(--r); font: 400 .95rem/20px var(--gioco); }

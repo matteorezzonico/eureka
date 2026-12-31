@@ -1,26 +1,32 @@
-// Uso offline: prova sempre la rete (così gli aggiornamenti arrivano subito),
-// e se non c'è usa l'ultima copia salvata.
-const CACHE = "eureka";
+// Uso offline e aggiornamenti.
+// Ogni versione viene scaricata tutta intera in una sua copia e sostituisce la precedente
+// in un colpo solo: così non si mescolano mai file vecchi e nuovi.
+// A OGNI PUBBLICAZIONE va aumentata la versione (qui e in app.js, uguale):
+// piccole modifiche 1.0.2 -> 1.0.3, cambiamenti importanti 1.0 -> 1.1.
+const VERSIONE = "1.0.2";
+const CACHE = "eureka-" + VERSIONE;
 const FILE = ["./", "index.html", "stile.css", "app.js", "catalogo.js", "progressi.js", "utili.js", "personaggi.js", "storici.js", "mate-caselline.js", "mate-relativi2.js", "mate-poligoni.js", "mate-aree.js", "figure.js", "mate-equivalenze.js",
   "mate-relativi.js", "mate-frazioni.js", "mate-testo.js", "mate-cerchio.js", "ita-verbi.js",
   "manifest.json", "lexend.woff2", "lilita.woff2", "icona-180.png", "icona-192.png", "icona-512.png"];
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILE.map((f) => new Request(f, { cache: "no-cache" })))).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE)
+    .then((c) => c.addAll(FILE.map((f) => new Request(f, { cache: "reload" }))))
+    .then(() => self.skipWaiting()));
 });
-self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener("activate", (e) => {
+  e.waitUntil((async () => {
+    const nomi = await caches.keys(), primaVersione = nomi.includes("eureka");
+    await Promise.all(nomi.filter((n) => n.startsWith("eureka") && n !== CACHE).map((n) => caches.delete(n)));
+    await self.clients.claim();
+    // Le prime versioni dell'app non sanno ricaricarsi da sole: lo fa questo file.
+    if (primaVersione) for (const c of await self.clients.matchAll({ type: "window" })) c.navigate(c.url).catch(() => {});
+  })());
+});
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    const copia = await cache.match(e.request, { ignoreSearch: true });
-    const rete = fetch(e.request.url, { cache: "no-cache" }).then((r) => {
-      if (r.ok) e.waitUntil(cache.put(e.request, r.clone()));
-      return r;
-    });
-    if (!copia) return rete;
-    rete.catch(() => {});
-    const attesa = new Promise((ok) => setTimeout(() => ok(copia), 3000));
-    return Promise.race([rete.catch(() => copia), attesa]);
+    return (await cache.match(e.request, { ignoreSearch: true })) || fetch(e.request);
   })());
 });
